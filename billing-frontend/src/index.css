@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Brand accent is driven by CSS variables so it can be changed at runtime (see lib/theme.js). */
+@theme inline {
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+:root {
+  --brand-50: #ecfdf5;
+  --brand-100: #d1fae5;
+  --brand-200: #a7f3d0;
+  --brand-500: #10b981;
+  --brand-600: #059669;
+  --brand-700: #047857;
+  --brand-800: #065f46;
+  color-scheme: light;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-slate-50 text-slate-800 antialiased text-sm; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Thin scrollbars for dense panels */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+
+kbd { @apply inline-flex items-center rounded border border-slate-300 bg-white px-1 text-[10px] font-medium text-slate-500 leading-4; }
+
+#print-root { display: none; }
+
+@media print {
+  body { background: #fff !important; }
+  #root { display: none !important; }
+  #print-root { display: block !important; }
+}

@@ -1,0 +1,432 @@
+// Universal billing — PostgreSQL schema.
+// Field names are snake_case to match the API contract and the original (Alembic) table layout.
+// Money: Decimal(14,2) · Quantity: Decimal(14,3) · Rates: Decimal(7,4). Never Float.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id              Int      @id @default(autoincrement())
+  name            String   @db.VarChar(200)
+  business_type   String   @db.VarChar(30)
+  is_active       Boolean  @default(true)
+  enabled_modules Json     @default("[]")
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  settings         BusinessSettings?
+  branches         Branch[]
+  counters         Counter[]
+  users            User[]
+  categories       Category[]
+  products         Product[]
+  stock_levels     StockLevel[]
+  stock_movements  StockMovement[]
+  customers        Customer[]
+  invoices         Invoice[]
+  invoice_items    InvoiceItem[]
+  payments         Payment[]
+  register_session RegisterSession[]
+  audit_logs       AuditLog[]
+
+  @@map("businesses")
+}
+
+model BusinessSettings {
+  id                           Int      @id @default(autoincrement())
+  business_id                  Int      @unique
+  currency                     String   @default("INR") @db.VarChar(3)
+  currency_decimals            Int      @default(2)
+  timezone                     String   @default("Asia/Kolkata") @db.VarChar(64)
+  tax_label                    String   @default("GST") @db.VarChar(20)
+  tax_registration_no          String?  @db.VarChar(50)
+  prices_include_tax           Boolean  @default(false)
+  default_tax_rate             Decimal  @default(0) @db.Decimal(7, 4)
+  round_off_total              Boolean  @default(false)
+  legal_name                   String?  @db.VarChar(200)
+  address                      String?
+  phone                        String?  @db.VarChar(30)
+  email                        String?  @db.VarChar(200)
+  logo_url                     String?  @db.VarChar(500)
+  invoice_prefix               String   @default("INV") @db.VarChar(20)
+  invoice_footer               String?
+  payment_methods              Json     @default("[\"cash\", \"card\", \"upi\"]")
+  allow_negative_stock         Boolean  @default(false)
+  require_open_register        Boolean  @default(true)
+  max_cashier_discount_percent Decimal  @default(10) @db.Decimal(7, 4)
+  cashier_can_manage_catalog   Boolean  @default(true)
+  created_at                   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+
+  @@map("business_settings")
+}
+
+model Branch {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  name        String   @db.VarChar(200)
+  code        String   @db.VarChar(20)
+  address     String?
+  phone       String?  @db.VarChar(30)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business          Business          @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  counters          Counter[]
+  users             User[]
+  stock_levels      StockLevel[]
+  stock_movements   StockMovement[]
+  invoice_sequence  InvoiceSequence?
+  invoices          Invoice[]
+  payments          Payment[]
+  register_sessions RegisterSession[]
+  audit_logs        AuditLog[]
+
+  @@unique([business_id, code])
+  @@index([business_id])
+  @@map("branches")
+}
+
+model Counter {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  branch_id   Int
+  name        String   @db.VarChar(100)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business          Business          @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  branch            Branch            @relation(fields: [branch_id], references: [id], onDelete: Cascade)
+  invoices          Invoice[]
+  register_sessions RegisterSession[]
+
+  @@unique([branch_id, name])
+  @@index([business_id])
+  @@map("counters")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  business_id   Int?
+  branch_id     Int?
+  email         String    @unique @db.VarChar(255)
+  full_name     String    @db.VarChar(200)
+  password_hash String    @db.VarChar(255)
+  role          String    @db.VarChar(20)
+  is_active     Boolean   @default(true)
+  last_login_at DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business       Business?      @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  branch         Branch?        @relation(fields: [branch_id], references: [id], onDelete: SetNull)
+  refresh_tokens RefreshToken[]
+
+  @@index([business_id])
+  @@index([branch_id])
+  @@map("users")
+}
+
+model RefreshToken {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  jti        String   @unique @db.VarChar(64)
+  expires_at DateTime @db.Timestamptz(6)
+  revoked    Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("refresh_tokens")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  parent_id   Int?
+  name        String   @db.VarChar(150)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business Business   @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  parent   Category?  @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@unique([business_id, name])
+  @@index([business_id])
+  @@map("categories")
+}
+
+model Product {
+  id                   Int      @id @default(autoincrement())
+  business_id          Int
+  category_id          Int?
+  name                 String   @db.VarChar(200)
+  description          String?
+  sku                  String   @db.VarChar(64)
+  barcode              String?  @db.VarChar(64)
+  unit                 String   @default("pcs") @db.VarChar(20)
+  price                Decimal  @db.Decimal(14, 2)
+  cost_price           Decimal? @db.Decimal(14, 2)
+  tax_rate             Decimal  @default(0) @db.Decimal(7, 4)
+  track_inventory      Boolean  @default(true)
+  allow_fractional_qty Boolean  @default(false)
+  is_active            Boolean  @default(true)
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business        Business        @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  category        Category?       @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  stock_levels    StockLevel[]
+  stock_movements StockMovement[]
+  invoice_items   InvoiceItem[]
+
+  @@unique([business_id, sku])
+  @@unique([business_id, barcode])
+  @@index([business_id])
+  @@index([category_id])
+  @@map("products")
+}
+
+model StockLevel {
+  id            Int      @id @default(autoincrement())
+  business_id   Int
+  branch_id     Int
+  product_id    Int
+  quantity      Decimal  @default(0) @db.Decimal(14, 3)
+  reorder_level Decimal? @db.Decimal(14, 3)
+  updated_at    DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [branch_id], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([branch_id, product_id])
+  @@index([business_id])
+  @@index([product_id])
+  @@map("stock_levels")
+}
+
+/// Append-only stock ledger.
+model StockMovement {
+  id              Int      @id @default(autoincrement())
+  business_id     Int
+  branch_id       Int
+  product_id      Int
+  movement_type   String   @db.VarChar(20)
+  quantity_change Decimal  @db.Decimal(14, 3)
+  quantity_after  Decimal  @db.Decimal(14, 3)
+  reference_type  String?  @db.VarChar(30)
+  reference_id    Int?
+  note            String?
+  created_by      Int?
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  business Business @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [branch_id], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@index([business_id])
+  @@index([branch_id])
+  @@index([product_id])
+  @@index([created_at])
+  @@map("stock_movements")
+}
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  name        String   @db.VarChar(200)
+  phone       String?  @db.VarChar(30)
+  email       String?  @db.VarChar(255)
+  address     String?
+  tax_id      String?  @db.VarChar(50)
+  notes       String?
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  business Business  @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+
+  @@unique([business_id, phone])
+  @@index([business_id])
+  @@map("customers")
+}
+
+/// Per-branch invoice counter, incremented atomically inside the checkout transaction.
+model InvoiceSequence {
+  id          Int @id @default(autoincrement())
+  branch_id   Int @unique
+  next_number Int @default(1)
+
+  branch Branch @relation(fields: [branch_id], references: [id], onDelete: Cascade)
+
+  @@map("invoice_sequences")
+}
+
+model Invoice {
+  id                  Int     @id @default(autoincrement())
+  business_id         Int
+  branch_id           Int
+  counter_id          Int?
+  register_session_id Int?
+  customer_id         Int?
+
+  invoice_number String @db.VarChar(50)
+  status         String @default("completed") @db.VarChar(20)
+  payment_status String @db.VarChar(20)
+
+  currency           String  @db.VarChar(3)
+  prices_include_tax Boolean
+  tax_label          String  @db.VarChar(20)
+
+  gross_total      Decimal @db.Decimal(14, 2)
+  discount_total   Decimal @db.Decimal(14, 2)
+  invoice_discount Decimal @db.Decimal(14, 2)
+  taxable_total    Decimal @db.Decimal(14, 2)
+  tax_total        Decimal @db.Decimal(14, 2)
+  round_off        Decimal @db.Decimal(14, 2)
+  grand_total      Decimal @db.Decimal(14, 2)
+  amount_paid      Decimal @db.Decimal(14, 2)
+  change_due       Decimal @db.Decimal(14, 2)
+  balance_due      Decimal @db.Decimal(14, 2)
+
+  notes           String?
+  idempotency_key String  @db.VarChar(100)
+  request_hash    String  @db.VarChar(64)
+
+  created_by    Int
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  cancelled_by  Int?
+  cancelled_at  DateTime? @db.Timestamptz(6)
+  cancel_reason String?
+
+  business         Business         @relation(fields: [business_id], references: [id], onDelete: Restrict)
+  branch           Branch           @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+  counter          Counter?         @relation(fields: [counter_id], references: [id], onDelete: SetNull)
+  register_session RegisterSession? @relation(fields: [register_session_id], references: [id], onDelete: SetNull)
+  customer         Customer?        @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  items            InvoiceItem[]
+  payments         Payment[]
+
+  @@unique([business_id, invoice_number])
+  @@unique([business_id, idempotency_key])
+  @@index([business_id, created_at])
+  @@index([branch_id])
+  @@index([register_session_id])
+  @@index([customer_id])
+  @@map("invoices")
+}
+
+/// Immutable snapshot of a sold line (name, price and tax preserved).
+model InvoiceItem {
+  id                     Int     @id @default(autoincrement())
+  invoice_id             Int
+  business_id            Int
+  product_id             Int?
+  product_name           String  @db.VarChar(200)
+  sku                    String  @db.VarChar(64)
+  unit                   String  @db.VarChar(20)
+  quantity               Decimal @db.Decimal(14, 3)
+  unit_price             Decimal @db.Decimal(14, 2)
+  gross_amount           Decimal @db.Decimal(14, 2)
+  line_discount          Decimal @db.Decimal(14, 2)
+  invoice_discount_share Decimal @db.Decimal(14, 2)
+  taxable_amount         Decimal @db.Decimal(14, 2)
+  tax_rate               Decimal @db.Decimal(7, 4)
+  tax_amount             Decimal @db.Decimal(14, 2)
+  line_total             Decimal @db.Decimal(14, 2)
+
+  invoice  Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Restrict)
+  business Business @relation(fields: [business_id], references: [id], onDelete: Restrict)
+  product  Product? @relation(fields: [product_id], references: [id], onDelete: SetNull)
+
+  @@index([invoice_id])
+  @@index([business_id])
+  @@index([product_id])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id                  Int      @id @default(autoincrement())
+  invoice_id          Int
+  business_id         Int
+  branch_id           Int
+  register_session_id Int?
+  method              String   @db.VarChar(30)
+  amount              Decimal  @db.Decimal(14, 2)
+  reference           String?  @db.VarChar(100)
+  created_by          Int
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  invoice          Invoice          @relation(fields: [invoice_id], references: [id], onDelete: Restrict)
+  business         Business         @relation(fields: [business_id], references: [id], onDelete: Restrict)
+  branch           Branch           @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+  register_session RegisterSession? @relation(fields: [register_session_id], references: [id], onDelete: SetNull)
+
+  @@index([invoice_id])
+  @@index([business_id])
+  @@index([branch_id])
+  @@index([register_session_id])
+  @@map("payments")
+}
+
+model RegisterSession {
+  id              Int       @id @default(autoincrement())
+  business_id     Int
+  branch_id       Int
+  counter_id      Int
+  status          String    @default("open") @db.VarChar(10)
+  opened_by       Int
+  opened_at       DateTime  @default(now()) @db.Timestamptz(6)
+  opening_cash    Decimal   @db.Decimal(14, 2)
+  closed_by       Int?
+  closed_at       DateTime? @db.Timestamptz(6)
+  counted_cash    Decimal?  @db.Decimal(14, 2)
+  expected_cash   Decimal?  @db.Decimal(14, 2)
+  cash_difference Decimal?  @db.Decimal(14, 2)
+  notes           String?
+
+  business Business  @relation(fields: [business_id], references: [id], onDelete: Restrict)
+  branch   Branch    @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+  counter  Counter   @relation(fields: [counter_id], references: [id], onDelete: Restrict)
+  invoices Invoice[]
+  payments Payment[]
+
+  @@index([business_id])
+  @@index([branch_id])
+  @@index([counter_id, status])
+  @@map("register_sessions")
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  business_id Int?
+  branch_id   Int?
+  user_id     Int?
+  action      String   @db.VarChar(60)
+  entity_type String   @db.VarChar(40)
+  entity_id   Int?
+  details     Json?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  business Business? @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  branch   Branch?   @relation(fields: [branch_id], references: [id], onDelete: SetNull)
+
+  @@index([business_id, created_at])
+  @@map("audit_logs")
+}
