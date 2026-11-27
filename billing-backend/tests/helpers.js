@@ -11,6 +11,7 @@ if (process.env.TEST_DATABASE_URL) {
 process.env.JWT_SECRET_KEY ||= 'test-secret-key-that-is-long-enough-1234567890'
 process.env.BCRYPT_ROUNDS = '4'
 process.env.CORS_ORIGINS = ''
+process.env.LOGIN_RATE_LIMIT = '100000'
 
 const { createApp } = await import('../src/app.js')
 const { prisma } = await import('../src/lib/prisma.js')

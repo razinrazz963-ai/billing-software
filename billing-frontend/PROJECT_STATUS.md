@@ -42,6 +42,9 @@ _Last updated: 2026-11-27. Integrated with the Node.js/Express backend at `http:
 - Split payments now tally: the last payment row (marked REST) automatically takes the remaining amount, the method buttons apply to the selected row, and rows can be removed.
 - A customer is only needed for a deliberate pay-later (credit) bill. Fully paid split bills need no customer.
 
+## Vercel (2026-11-27)
+- `vercel.json` provides SPA rewrites, asset caching and security headers. `.vercelignore` keeps local `.env` files out of uploads. Set `VITE_API_BASE_URL` in Vercel. See `../billing-backend/DEPLOYMENT.md`.
+
 ## Pending
 1. A manual in-browser run of login → product search → cart → checkout → receipt print. The API side of this flow has been verified against the in-memory backend.
 2. Pages: Inventory (stock levels, adjustments, movements), Customers, Reports, Users & permissions, Branches & counters, Audit log. The backend already supports all of them.

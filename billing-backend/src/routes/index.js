@@ -10,6 +10,8 @@ import * as inventory from '../controllers/inventory.controller.js'
 import * as register from '../controllers/register.controller.js'
 import * as reports from '../controllers/reports.controller.js'
 import { anyBusinessUser, anyUser, catalogEditor, management, ownerOnly, requireModule, superAdmin } from '../middleware/auth.js'
+import { env } from '../config/env.js'
+import { rateLimit } from '../middleware/rateLimit.js'
 import { intParam as id, validate } from '../validators/common.js'
 import * as v from '../validators/schemas.js'
 
@@ -19,8 +21,10 @@ const query = (s) => validate(s, 'query')
 const r = Router()
 
 // ---------- auth ----------
-r.post('/auth/login', body(v.loginIn), auth.login)
-r.post('/auth/refresh', body(v.refreshIn), auth.refresh)
+const loginLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: env.LOGIN_RATE_LIMIT })
+const refreshLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 120 })
+r.post('/auth/login', loginLimit, body(v.loginIn), auth.login)
+r.post('/auth/refresh', refreshLimit, body(v.refreshIn), auth.refresh)
 r.post('/auth/logout', body(v.refreshIn), auth.logout)
 r.get('/auth/me', anyUser, auth.me)
 r.post('/auth/change-password', anyUser, body(v.changePasswordIn), auth.changePassword)

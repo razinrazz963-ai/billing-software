@@ -10,6 +10,7 @@ export const API_PREFIX = '/api/v1'
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
+  if (env.TRUST_PROXY) app.set('trust proxy', env.TRUST_PROXY)
   app.set('query parser', 'simple')
   app.use(helmet())
   if (env.CORS_ORIGINS.length) {
@@ -25,7 +26,7 @@ export function createApp() {
   }
   app.use(express.json({ limit: '1mb' }))
 
-  app.get('/health', (_req, res) => res.json({ status: 'ok' }))
+  app.get('/health', (_req, res) => res.json({ status: 'ok', demo: env.DEMO_MODE }))
   app.use(API_PREFIX, routes)
 
   app.use(notFoundHandler)

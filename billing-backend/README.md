@@ -8,6 +8,8 @@ Stack: Node.js 20+ (ES modules), Express 5, Prisma 6 + PostgreSQL, Zod, JWT (jso
 > The original Python/FastAPI implementation is archived in `_python_backup/` (reference only). The database
 > table/column layout is the same, so a database created by the old Alembic migration can be adopted (see below).
 
+Online demo deployment (Render + Vercel): see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Quick start — no database (development only)
 
 ```powershell

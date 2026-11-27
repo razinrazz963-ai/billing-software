@@ -36,6 +36,11 @@ _Last updated: 2026-11-27. Runs **without a database** in development (in-memory
 - When it is on, cashiers can create and edit products and categories and post stock adjustments. When it is off, these return 403 `catalog_edit_disabled`. Every change is audit-logged.
 - Tests: 30/30 passing.
 
+## Hosted demo deployment (2026-11-27)
+- `DEMO_MODE=true` explicitly allows in-memory storage with `APP_ENV=production`. It requires `JWT_SECRET_KEY`, a `DEMO_PASSWORD` of 12+ chars and `CORS_ORIGINS`. The super admin login exists only if `DEMO_ADMIN_PASSWORD` is set. Passwords are never logged. Without the flag, production still refuses memory mode.
+- Login is rate-limited (10 attempts per IP per 15 min) and `trust proxy` is enabled in production. Render's `PORT` is supported, and `/health` reports `demo`.
+- See `DEPLOYMENT.md` for the exact Render and Vercel settings.
+
 ## Pending (next phases, in suggested order)
 
 0. Connect PostgreSQL when ready: set `DATA_STORE=postgres` and `DATABASE_URL`, then run `npm run db:migrate`.

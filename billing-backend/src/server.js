@@ -4,11 +4,11 @@ import { prisma } from './lib/prisma.js'
 
 if (env.DATA_STORE === 'memory') {
   const { bootstrapMemoryStore, DEV_ACCOUNTS } = await import('./data/memory/bootstrap.js')
-  const { password } = await bootstrapMemoryStore()
-  console.warn('\n  WARNING: DEVELOPMENT-ONLY in-memory storage. All data is lost when the server stops.')
+  const { password, hasAdmin } = await bootstrapMemoryStore()
+  console.warn(`\n  WARNING: ${env.DEMO_MODE ? 'HOSTED DEMO' : 'DEVELOPMENT-ONLY'} in-memory storage. All data is lost when the server stops.`)
   console.warn('  Set DATA_STORE=postgres and DATABASE_URL to use PostgreSQL.\n')
-  console.log('  Login accounts (password: %s)', password)
-  console.log('    super admin : %s', DEV_ACCOUNTS.superAdmin)
+  console.log('  Login accounts (password: %s)', env.DEMO_MODE ? 'from DEMO_PASSWORD env' : password)
+  console.log('    super admin : %s', hasAdmin ? DEV_ACCOUNTS.superAdmin : 'disabled (set DEMO_ADMIN_PASSWORD to enable)')
   console.log('    owner       : %s', DEV_ACCOUNTS.owner)
   console.log('    cashier     : %s\n', DEV_ACCOUNTS.cashier)
 }
